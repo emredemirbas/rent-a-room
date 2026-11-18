@@ -1,6 +1,6 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Response, status
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
@@ -46,6 +46,15 @@ studio = {
 }
 
 
+class AppCookies(BaseModel):
+    theme: Literal["light", "dark"] = "dark"
+    language: Literal["en", "es", "fr"] = "en"
+
+
+class AppHeaders(BaseModel):
+    user_agent: str | None
+
+
 class RoomQueryParams(BaseModel):
     max_price: int | None = Field(
         default=None, ge=10, le=10_000, examples=[100, 200, 10_000]
@@ -68,8 +77,18 @@ class RoomQueryParams(BaseModel):
 
 
 @app.get("/", status_code=status.HTTP_200_OK)  # root route
-def root():
-    return {"message": "Welcome to Rent a Room"}
+def root(
+    app_cookies: Annotated[AppCookies, Cookie()],
+    app_headers: Annotated[AppHeaders, Header()] = None,
+):
+    greetings = {
+        "en": "Welcome to a Rent a Room",
+        "es": "Bienvenido a Rent a Room",
+        "fr": "Bienvenue a Rent a Room",
+    }
+    greeting = greetings.get(app_cookies.language)
+
+    return {"message": greeting, "user_agent": app_headers.user_agent}
 
 
 @app.get(
@@ -118,3 +137,12 @@ def get_room(room_id: int):
             return room
 
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Room not found.")
+
+
+@app.get("/preferences", status_code=status.HTTP_200_OK, tags=["preferences"])
+def set_preferences(response: Response):
+    app_cookies = AppCookies()
+
+    response.set_cookie(key="theme", value=app_cookies.theme)
+    response.set_cookie(key="language", value=app_cookies.language)
+    return {"message": "Preferences updated"}
