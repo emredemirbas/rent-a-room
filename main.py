@@ -1,8 +1,21 @@
+from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
-from fastapi import Cookie, FastAPI, Header, HTTPException, Query, Response, status
+from fastapi import (
+    Cookie,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Response,
+    status,
+)
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints, field_validator
+from sqlmodel import select
+
+from database import SessionDep, create_db_and_tables
 
 openapi_tags = [
     {
@@ -11,7 +24,17 @@ openapi_tags = [
     }
 ]
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Additional operations before the server starts up
+    create_db_and_tables()
+    yield
+    # Additional operations after the server shuts down
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="Rent a Room API",
     description="Book a stay in a house or room",
     version="1.0.0",
@@ -79,8 +102,11 @@ class RoomQueryParams(BaseModel):
 @app.get("/", status_code=status.HTTP_200_OK)  # root route
 def root(
     app_cookies: Annotated[AppCookies, Cookie()],
-    app_headers: Annotated[AppHeaders, Header()] = None,
+    app_headers: Annotated[AppHeaders, Header()],
+    session: SessionDep,
 ):
+    db_result = session.exec(select(5)).one()
+
     greetings = {
         "en": "Welcome to a Rent a Room",
         "es": "Bienvenido a Rent a Room",
@@ -88,7 +114,11 @@ def root(
     }
     greeting = greetings.get(app_cookies.language)
 
-    return {"message": greeting, "user_agent": app_headers.user_agent}
+    return {
+        "message": greeting,
+        "user_agent": app_headers.user_agent,
+        "db_result": db_result,
+    }
 
 
 @app.get(
