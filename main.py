@@ -151,6 +151,24 @@ def get_room(
     return room
 
 
+@app.patch("/rooms/{room_id}", status_code=status.HTTP_200_OK, tags=["rooms"])
+def update_room(room_id: RoomId, session: SessionDep, room_payload: Room) -> Room:
+    room = session.get(Room, room_id)
+
+    if not room:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Room not found"
+        )
+
+    room.sqlmodel_update(room_payload)
+
+    session.add(room)
+    session.commit()
+    session.refresh(room)
+
+    return room
+
+
 @app.get("/preferences", status_code=status.HTTP_200_OK, tags=["preferences"])
 def set_preferences(response: Response):
     app_cookies = AppCookies()
