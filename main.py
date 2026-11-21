@@ -7,15 +7,17 @@ from fastapi import (
     FastAPI,
     Header,
     HTTPException,
+    Path,
     Query,
     Response,
     status,
 )
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints, field_validator
-from sqlmodel import select
+from sqlmodel import col, func, select
 
 from database import SessionDep, create_db_and_tables
+from models import Room
 
 openapi_tags = [
     {
@@ -44,30 +46,6 @@ app = FastAPI(
 
 app.mount("/assets", StaticFiles(directory="assets"), name="assets")
 
-apartment = {
-    "id": 1,
-    "name": "Sunny 2-bedroom apartment",
-    "price_per_night": 200,
-    "bedrooms": 2,
-    "bathrooms": 1.5,
-}
-
-house = {
-    "id": 2,
-    "name": "Cozy 3-bedroom house",
-    "price_per_night": 350,
-    "bedrooms": 3,
-    "bathrooms": 2.5,
-}
-
-studio = {
-    "id": 3,
-    "name": "Modern studio near museum",
-    "price_per_night": 150,
-    "bedrooms": 2,
-    "bathrooms": 1,
-}
-
 
 class AppCookies(BaseModel):
     theme: Literal["light", "dark"] = "dark"
@@ -82,6 +60,7 @@ class RoomQueryParams(BaseModel):
     max_price: int | None = Field(
         default=None, ge=10, le=10_000, examples=[100, 200, 10_000]
     )
+
     search: Annotated[str | None, StringConstraints(to_lower=True)] = Field(
         default=None,
         min_length=3,
@@ -91,12 +70,18 @@ class RoomQueryParams(BaseModel):
         examples=["sunny", "bedroom", "house"],
     )
 
+    limit: int = Field(default=10, ge=1, le=100)
+    offset: int = Field(default=0, ge=0)
+
     @field_validator("search")
     @classmethod
     def fail_if_funny(cls, search: str) -> str:
         if "lol" in search.lower():
             raise ValueError("No funny business allowed")
         return search
+
+
+RoomId = Annotated[int, Path(ge=1, description="The ID of the room to fetch.")]
 
 
 @app.get("/", status_code=status.HTTP_200_OK)  # root route
@@ -121,6 +106,14 @@ def root(
     }
 
 
+@app.post("/rooms", status_code=status.HTTP_201_CREATED, tags=["rooms"])
+def create_room(session: SessionDep, room: Room) -> Room:
+    session.add(room)
+    session.commit()
+    session.refresh(room)
+    return room
+
+
 @app.get(
     "/rooms",
     status_code=status.HTTP_200_OK,
@@ -129,44 +122,33 @@ def root(
     description="Returns all rooms. Supports filtering by price and search term.",
     response_description="A list of rooms matching the filter criteria",
 )
-def get_rooms(params: Annotated[RoomQueryParams, Query()]):
-    results = [apartment, house, studio]
+def get_rooms(session: SessionDep, params: Annotated[RoomQueryParams, Query()]):
+    statement = select(Room)
 
     if params.max_price:
-        results = [
-            room for room in results if room["price_per_night"] <= params.max_price
-        ]
+        statement = statement.where(Room.price_per_night <= params.max_price)
 
     if params.search:
-        results = [room for room in results if params.search in room["name"].lower()]
+        # statement = statement.where(func.lower(Room.name).contains(params.search))
+        statement = statement.where(col(Room.name).ilike(f"%{params.search}%"))
 
-    return results
+    statement = statement.limit(params.limit).offset(params.offset).order_by(Room.id)
 
-
-@app.get(
-    "/rooms/mansions", status_code=status.HTTP_200_OK, tags=["rooms"], deprecated=True
-)
-def get_mansions(params: Annotated[RoomQueryParams, Query()]):
-    results = [house]
-
-    if params.max_price:
-        results = [
-            room for room in results if room["price_per_night"] <= params.max_price
-        ]
-
-    if params.search:
-        results = [room for room in results if params.search in room["name"].lower()]
-
-    return results
+    return session.exec(statement).all()
 
 
 @app.get("/rooms/{room_id}", status_code=status.HTTP_200_OK, tags=["rooms"])
-def get_room(room_id: int):
-    for room in [apartment, house, studio]:
-        if room["id"] == room_id:
-            return room
-
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Room not found.")
+def get_room(
+    room_id: RoomId,
+    session: SessionDep,
+) -> Room:
+    statement = select(Room).where(Room.id == room_id)
+    room = session.exec(statement).first()
+    if not room:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Room not found"
+        )
+    return room
 
 
 @app.get("/preferences", status_code=status.HTTP_200_OK, tags=["preferences"])
