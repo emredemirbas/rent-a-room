@@ -169,6 +169,17 @@ def update_room(room_id: RoomId, session: SessionDep, room_payload: Room) -> Roo
     return room
 
 
+@app.delete("/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["rooms"])
+def delete_room(room_id: RoomId, session: SessionDep):
+    room = session.get(Room, room_id)
+    if not room:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Room not found"
+        )
+    session.delete(room)
+    session.commit()
+
+
 @app.get("/preferences", status_code=status.HTTP_200_OK, tags=["preferences"])
 def set_preferences(response: Response):
     app_cookies = AppCookies()
