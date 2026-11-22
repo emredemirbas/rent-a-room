@@ -18,7 +18,7 @@ class RoomPublic(RoomBase):
     id: int
 
 
-class RoomUpdate(RoomBase):
+class RoomUpdate(SQLModel):
     name: str | None = None
     price_per_night: int | None = None
     bedrooms: float | None = None

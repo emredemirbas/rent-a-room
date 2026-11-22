@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator
 from sqlmodel import col, func, select
 
 from database import SessionDep, create_db_and_tables
-from models import Room
+from models import Room, RoomBase, RoomPublic, RoomUpdate
 
 openapi_tags = [
     {
@@ -84,7 +84,19 @@ class RoomQueryParams(BaseModel):
 RoomId = Annotated[int, Path(ge=1, description="The ID of the room to fetch.")]
 
 
-@app.get("/", status_code=status.HTTP_200_OK)  # root route
+def get_room_or_404(room_id: RoomId, session: SessionDep) -> Room:
+    room = session.get(Room, room_id)
+    if not room:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Room not found"
+        )
+    return room
+
+
+RoomDep = Annotated[Room, Depends(get_room_or_404)]
+
+
+@app.get("/", status_code=status.HTTP_200_OK)
 def root(
     app_cookies: Annotated[AppCookies, Cookie()],
     app_headers: Annotated[AppHeaders, Header()],
@@ -106,17 +118,24 @@ def root(
     }
 
 
-@app.post("/rooms", status_code=status.HTTP_201_CREATED, tags=["rooms"])
-def create_room(session: SessionDep, room: Room) -> Room:
-    session.add(room)
+@app.post(
+    "/rooms",
+    status_code=status.HTTP_201_CREATED,
+    tags=["rooms"],
+    response_model=RoomPublic,
+)
+def create_room(session: SessionDep, room: RoomBase):
+    validated_room = Room.model_validate(room)
+    session.add(validated_room)
     session.commit()
-    session.refresh(room)
-    return room
+    session.refresh(validated_room)
+    return validated_room
 
 
 @app.get(
     "/rooms",
     status_code=status.HTTP_200_OK,
+    response_model=list[RoomPublic],
     tags=["rooms"],
     summary="List all available rooms",
     description="Returns all rooms. Supports filtering by price and search term.",
@@ -137,30 +156,25 @@ def get_rooms(session: SessionDep, params: Annotated[RoomQueryParams, Query()]):
     return session.exec(statement).all()
 
 
-@app.get("/rooms/{room_id}", status_code=status.HTTP_200_OK, tags=["rooms"])
-def get_room(
-    room_id: RoomId,
-    session: SessionDep,
-) -> Room:
-    statement = select(Room).where(Room.id == room_id)
-    room = session.exec(statement).first()
-    if not room:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Room not found"
-        )
+@app.get(
+    "/rooms/{room_id}",
+    status_code=status.HTTP_200_OK,
+    response_model=RoomPublic,
+    tags=["rooms"],
+)
+def get_room(room: RoomDep):
     return room
 
 
-@app.patch("/rooms/{room_id}", status_code=status.HTTP_200_OK, tags=["rooms"])
-def update_room(room_id: RoomId, session: SessionDep, room_payload: Room) -> Room:
-    room = session.get(Room, room_id)
-
-    if not room:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Room not found"
-        )
-
-    room.sqlmodel_update(room_payload)
+@app.patch(
+    "/rooms/{room_id}",
+    status_code=status.HTTP_200_OK,
+    response_model=RoomPublic,
+    tags=["rooms"],
+)
+def update_room(session: SessionDep, room: RoomDep, room_payload: RoomUpdate):
+    room_payload_with_default_values = room_payload.model_dump(exclude_unset=True)
+    room.sqlmodel_update(room_payload_with_default_values)
 
     session.add(room)
     session.commit()
@@ -170,12 +184,7 @@ def update_room(room_id: RoomId, session: SessionDep, room_payload: Room) -> Roo
 
 
 @app.delete("/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["rooms"])
-def delete_room(room_id: RoomId, session: SessionDep):
-    room = session.get(Room, room_id)
-    if not room:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Room not found"
-        )
+def delete_room(session: SessionDep, room: RoomDep):
     session.delete(room)
     session.commit()
 
