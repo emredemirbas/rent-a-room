@@ -49,13 +49,27 @@ def get_room_or_404(room_id: RoomId, session: SessionDep) -> Room:
 
 GetRoomDep = Annotated[Room, Depends(get_room_or_404)]
 
+MAINTENANCE_MODE = False
+
+
+def check_maintenance_mode():
+    if MAINTENANCE_MODE:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Service is under maintenance. Try again later.",
+        )
+
 
 @router.post(
     "/",
     status_code=status.HTTP_201_CREATED,
     response_model=RoomPublic,
+    dependencies=[Depends(check_maintenance_mode)],
 )
-def create_room(session: SessionDep, room: RoomBase):
+def create_room(
+    session: SessionDep,
+    room: RoomBase,
+):
     validated_room = Room.model_validate(room)
     session.add(validated_room)
     session.commit()
@@ -99,6 +113,7 @@ def get_room(room: GetRoomDep):
     "/rooms/{room_id}",
     status_code=status.HTTP_200_OK,
     response_model=RoomPublic,
+    dependencies=[Depends(check_maintenance_mode)],
 )
 def update_room(session: SessionDep, room: GetRoomDep, room_payload: RoomPatch):
     room_payload_with_default_values = room_payload.model_dump(exclude_unset=True)
@@ -111,7 +126,11 @@ def update_room(session: SessionDep, room: GetRoomDep, room_payload: RoomPatch):
     return room
 
 
-@router.delete("/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{room_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(check_maintenance_mode)],
+)
 def delete_room(session: SessionDep, room: GetRoomDep):
     session.delete(room)
     session.commit()
