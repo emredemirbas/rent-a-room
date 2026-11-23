@@ -18,8 +18,15 @@ class RoomPublic(RoomBase):
     id: int
 
 
-class RoomUpdate(SQLModel):
+class RoomPatch(SQLModel):
     name: str | None = None
     price_per_night: int | None = None
     bedrooms: float | None = None
     bathrooms: float | None = None
+
+
+class RoomPut(SQLModel):
+    name: str
+    price_per_night: int
+    bedrooms: float
+    bathrooms: float

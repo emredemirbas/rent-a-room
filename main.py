@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
+from app.models.models import Room, RoomBase, RoomPatch, RoomPublic
 from fastapi import (
     Cookie,
     Depends,
@@ -16,8 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 from sqlmodel import col, func, select
 
-from database import SessionDep, create_db_and_tables
-from models import Room, RoomBase, RoomPublic, RoomUpdate
+from app.dependencies.database import SessionDep, create_db_and_tables
 
 openapi_tags = [
     {
@@ -93,7 +93,7 @@ def get_room_or_404(room_id: RoomId, session: SessionDep) -> Room:
     return room
 
 
-RoomDep = Annotated[Room, Depends(get_room_or_404)]
+GetRoomDep = Annotated[Room, Depends(get_room_or_404)]
 
 
 @app.get("/", status_code=status.HTTP_200_OK)
@@ -162,7 +162,7 @@ def get_rooms(session: SessionDep, params: Annotated[RoomQueryParams, Query()]):
     response_model=RoomPublic,
     tags=["rooms"],
 )
-def get_room(room: RoomDep):
+def get_room(room: GetRoomDep):
     return room
 
 
@@ -172,7 +172,7 @@ def get_room(room: RoomDep):
     response_model=RoomPublic,
     tags=["rooms"],
 )
-def update_room(session: SessionDep, room: RoomDep, room_payload: RoomUpdate):
+def update_room(session: SessionDep, room: GetRoomDep, room_payload: RoomPatch):
     room_payload_with_default_values = room_payload.model_dump(exclude_unset=True)
     room.sqlmodel_update(room_payload_with_default_values)
 
@@ -184,7 +184,7 @@ def update_room(session: SessionDep, room: RoomDep, room_payload: RoomUpdate):
 
 
 @app.delete("/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["rooms"])
-def delete_room(session: SessionDep, room: RoomDep):
+def delete_room(session: SessionDep, room: GetRoomDep):
     session.delete(room)
     session.commit()
 
