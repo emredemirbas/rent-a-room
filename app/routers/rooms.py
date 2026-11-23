@@ -7,7 +7,7 @@ from sqlmodel import col, select
 from app.dependencies.database import SessionDep
 from app.models.room import Room, RoomBase, RoomPatch, RoomPublic
 
-router = APIRouter()
+router = APIRouter(prefix="/rooms", tags=["rooms"])
 
 
 class RoomQueryParams(BaseModel):
@@ -51,9 +51,8 @@ GetRoomDep = Annotated[Room, Depends(get_room_or_404)]
 
 
 @router.post(
-    "/rooms",
+    "/",
     status_code=status.HTTP_201_CREATED,
-    tags=["rooms"],
     response_model=RoomPublic,
 )
 def create_room(session: SessionDep, room: RoomBase):
@@ -65,10 +64,9 @@ def create_room(session: SessionDep, room: RoomBase):
 
 
 @router.get(
-    "/rooms",
+    "/",
     status_code=status.HTTP_200_OK,
     response_model=list[RoomPublic],
-    tags=["rooms"],
     summary="List all available rooms",
     description="Returns all rooms. Supports filtering by price and search term.",
     response_description="A list of rooms matching the filter criteria",
@@ -89,10 +87,9 @@ def get_rooms(session: SessionDep, params: Annotated[RoomQueryParams, Query()]):
 
 
 @router.get(
-    "/rooms/{room_id}",
+    "/{room_id}",
     status_code=status.HTTP_200_OK,
     response_model=RoomPublic,
-    tags=["rooms"],
 )
 def get_room(room: GetRoomDep):
     return room
@@ -102,7 +99,6 @@ def get_room(room: GetRoomDep):
     "/rooms/{room_id}",
     status_code=status.HTTP_200_OK,
     response_model=RoomPublic,
-    tags=["rooms"],
 )
 def update_room(session: SessionDep, room: GetRoomDep, room_payload: RoomPatch):
     room_payload_with_default_values = room_payload.model_dump(exclude_unset=True)
@@ -115,9 +111,7 @@ def update_room(session: SessionDep, room: GetRoomDep, room_payload: RoomPatch):
     return room
 
 
-@router.delete(
-    "/rooms/{room_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["rooms"]
-)
+@router.delete("/{room_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_room(session: SessionDep, room: GetRoomDep):
     session.delete(room)
     session.commit()
