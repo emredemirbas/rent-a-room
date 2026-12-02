@@ -1,4 +1,5 @@
-from fastapi import APIRouter, status
+from fastapi import APIRouter, HTTPException, status
+from sqlalchemy.orm import selectinload
 
 from app.dependencies.database import SessionDep
 from app.dependencies.users import GetUserDep, UserId
@@ -27,6 +28,11 @@ async def get_user(user: GetUserDep):
     status_code=status.HTTP_200_OK,
     response_model=list[BookingPublic],
 )
-async def get_user_bookings(user: GetUserDep):
+async def get_user_bookings(session: SessionDep, user_id: UserId):
+    user = await session.get(User, user_id, options=[selectinload(User.bookings)])  # type: ignore
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found."
+        )
+
     return user.bookings
-    # return [UserPublic.model_validate(booking) for booking in user.bookings]
