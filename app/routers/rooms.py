@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator
 from sqlmodel import col, select
 
 from app.dependencies.database import SessionDep
+from app.dependencies.rooms import GetRoomDep
 from app.models.room import Room, RoomBase, RoomPatch, RoomPublic
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
@@ -34,20 +35,6 @@ class RoomQueryParams(BaseModel):
             raise ValueError("No funny business allowed")
         return search
 
-
-RoomId = Annotated[int, Path(ge=1, description="The ID of the room to fetch.")]
-
-
-async def get_room_or_404(room_id: RoomId, session: SessionDep):
-    room = await session.get(Room, room_id)
-    if not room:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Room not found"
-        )
-    return room
-
-
-GetRoomDep = Annotated[Room, Depends(get_room_or_404)]
 
 MAINTENANCE_MODE = False
 

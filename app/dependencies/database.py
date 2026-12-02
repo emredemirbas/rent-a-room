@@ -7,6 +7,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 import app.models.booking
 import app.models.room
+import app.models.user
 
 SQLITE_FILE_NAME = "database.db"
 SQLITE_URL = f"sqlite+aiosqlite:///{SQLITE_FILE_NAME}"
