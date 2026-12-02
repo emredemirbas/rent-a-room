@@ -1,9 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, status
+from fastapi import APIRouter, Path, status
 from sqlalchemy.orm import joinedload
 
 from app.dependencies.database import SessionDep
+from app.errors import BOOKING_NOT_FOUND, ROOM_NOT_FOUND, USER_NOT_FOUND
 from app.models.booking import Booking, BookingBase, BookingPublic
 from app.models.room import Room
 from app.models.user import User
@@ -16,15 +17,11 @@ router = APIRouter(prefix="/bookings", tags=["bookings"])
 async def create_booking(session: SessionDep, booking: BookingBase):
     room = await session.get(Room, booking.room_id)
     if not room:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Room does not exist"
-        )
+        raise ROOM_NOT_FOUND
 
     user = await session.get(User, booking.user_id)
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="User does not exist"
-        )
+        raise USER_NOT_FOUND
 
     validated_booking = Booking.model_validate(booking)
     session.add(validated_booking)
@@ -43,8 +40,6 @@ async def get_booking(booking_id: Annotated[int, Path(ge=1)], session: SessionDe
         options=[joinedload(Booking.room), joinedload(Booking.user)],  # type: ignore
     )
     if not booking:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Booking does not exist"
-        )
+        raise BOOKING_NOT_FOUND
 
     return booking
