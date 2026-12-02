@@ -18,7 +18,9 @@ class Room(RoomBase, table=True):
 
     id: int | None = Field(default=None, primary_key=True)
 
-    bookings: list["Booking"] = Relationship(back_populates="room")
+    bookings: list["Booking"] = Relationship(
+        back_populates="room", passive_deletes="all"
+    )
 
 
 class RoomPublic(RoomBase):

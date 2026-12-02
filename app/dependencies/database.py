@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import Depends
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -13,6 +14,11 @@ SQLITE_FILE_NAME = "database.db"
 SQLITE_URL = f"sqlite+aiosqlite:///{SQLITE_FILE_NAME}"
 
 engine = create_async_engine(SQLITE_URL, echo=True)
+
+
+@event.listens_for(engine.sync_engine, "connect")
+def enable_foreign_keys(dbapi_connection, connection_record):
+    dbapi_connection.execute("PRAGMA foreign_keys=ON")
 
 
 async def create_db_and_tables():
