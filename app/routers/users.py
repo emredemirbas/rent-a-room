@@ -1,10 +1,12 @@
 from fastapi import APIRouter, status
 from sqlalchemy.orm import selectinload
+from sqlmodel import col, select
 
 from app.dependencies.database import SessionDep
 from app.dependencies.users import GetUserDep, UserId
 from app.errors import USER_NOT_FOUND
-from app.models.booking import BookingPublic
+from app.models.booking import Booking, BookingPublic
+from app.models.room import Room, RoomPublic
 from app.models.user import User, UserBase, UserPublic
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -35,3 +37,32 @@ async def get_user_bookings(session: SessionDep, user_id: UserId):
         raise USER_NOT_FOUND
 
     return user.bookings
+
+
+@router.get(
+    "/{user_id}/rooms",
+    status_code=status.HTTP_200_OK,
+    response_model=list[RoomPublic],
+)
+async def get_user_rooms(session: SessionDep, user: GetUserDep):
+    subquery = select(Booking.room_id).where(col(Booking.user_id) == user.id)
+    statement = select(Room).where(col(Room.id).in_(subquery))
+    result = await session.exec(statement)
+    unique_rooms = result.all()
+    return unique_rooms
+
+
+# @router.get(
+#     "/{user_id}/rooms", status_code=status.HTTP_200_OK, response_model=list[RoomPublic]
+# )
+# async def get_user_rooms(session: SessionDep, user: GetUserDep):
+#     statement = (
+#         select(Room)
+#         .join(Booking, col(Booking.room_id) == Room.id)
+#         .where(col(Booking.user_id) == user.id)
+#         .order_by(col(Room.id))
+#         .distinct()
+#     )
+#     result = await session.exec(statement)
+#     unique_rooms = result.all()
+#     return unique_rooms

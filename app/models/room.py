@@ -39,3 +39,7 @@ class RoomPut(SQLModel):
     price_per_night: int
     bedrooms: float
     bathrooms: float
+
+
+class RoomWithBookingCount(RoomPublic):
+    booking_count: int

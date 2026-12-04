@@ -2,12 +2,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field, StringConstraints, field_validator
-from sqlmodel import col, select
+from sqlmodel import col, exists, func, outerjoin, select
 
 from app.dependencies.database import SessionDep
 from app.dependencies.rooms import GetRoomDep
 from app.errors import SERVICE_UNDER_MAINTENANCE
-from app.models.room import Room, RoomBase, RoomPatch, RoomPublic
+from app.models.booking import Booking
+from app.models.room import Room, RoomBase, RoomPatch, RoomPublic, RoomWithBookingCount
 
 router = APIRouter(prefix="/rooms", tags=["rooms"])
 
@@ -85,6 +86,72 @@ async def get_rooms(session: SessionDep, params: Annotated[RoomQueryParams, Quer
     return rooms.all()
 
 
+@router.get("/booked", status_code=status.HTTP_200_OK, response_model=list[RoomPublic])
+async def get_booked_rooms(session: SessionDep):
+    statement = (
+        select(Room)
+        .where(exists().where(col(Booking.room_id) == Room.id))
+        .order_by(col(Room.id))
+    )
+
+    result = await session.exec(statement)
+    rooms = result.all()
+    return rooms
+
+
+@router.get(
+    "/unbooked", status_code=status.HTTP_200_OK, response_model=list[RoomPublic]
+)
+async def get_unbooked_rooms(session: SessionDep):
+    statement = (
+        select(Room)
+        .where(~exists().where(col(Booking.room_id) == Room.id))
+        .order_by(col(Room.id))
+    )
+
+    result = await session.exec(statement)
+    rooms = result.all()
+    return rooms
+
+
+@router.get(
+    "/stats", status_code=status.HTTP_200_OK, response_model=list[RoomWithBookingCount]
+)
+async def get_room_stats(session: SessionDep):
+    statement = (
+        select(Room, func.count(col(Booking.id)))
+        .outerjoin(Booking, col(Booking.room_id) == col(Room.id))
+        .group_by(col(Room.id))
+        .order_by(col(Room.id))
+    )
+    result = await session.exec(statement)
+    return [
+        RoomWithBookingCount(**room.model_dump(), booking_count=count)
+        for room, count in result.all()
+    ]
+
+
+@router.get(
+    "/booked-between", status_code=status.HTTP_200_OK, response_model=list[RoomPublic]
+)
+async def get_rooms_booked_between(
+    session: SessionDep,
+    start_date: Annotated[str, Query()],
+    end_date: Annotated[str, Query()],
+):
+    statement = (
+        select(Room)
+        .join(Booking)
+        .where(col(Booking.check_in) >= start_date)
+        .where(col(Booking.check_out) <= end_date)
+        .distinct()
+        .order_by(col(Room.id))
+    )
+    result = await session.exec(statement)
+    rooms = result.all()
+    return rooms
+
+
 @router.get(
     "/{room_id}",
     status_code=status.HTTP_200_OK,
@@ -95,7 +162,7 @@ async def get_room(room: GetRoomDep):
 
 
 @router.patch(
-    "/rooms/{room_id}",
+    "/{room_id}",
     status_code=status.HTTP_200_OK,
     response_model=RoomPublic,
     dependencies=[Depends(check_maintenance_mode)],
