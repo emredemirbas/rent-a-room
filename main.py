@@ -30,7 +30,11 @@ app = FastAPI(
     lifespan=lifespan,
     dependencies=[Depends(log_request)],
     title="Rent a Room API",
-    description="Book a stay in a house or room",
+    description=(
+        "Async room booking REST API built with FastAPI, SQLModel, SQLAlchemy, "
+        "and Pydantic. Manage rooms, users, and bookings with SQLite persistence "
+        "and relational queries."
+    ),
     version="1.0.0",
     contact={"name": "Emre Demirbas", "email": "emredemirbas09@gmail.com"},
     openapi_tags=openapi_tags,

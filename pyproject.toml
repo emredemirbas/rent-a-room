@@ -1,7 +1,7 @@
 [project]
 name = "rent-a-room"
 version = "0.1.0"
-description = "Rent-a-Room application for guests to book rooms (sections 1-10)"
+description = "Async room booking REST API built with FastAPI, SQLModel, SQLAlchemy, Pydantic, and SQLite."
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
@@ -18,6 +18,9 @@ dependencies = [
 dev = [
     "ruff>=0.15.21",
 ]
+
+[project.urls]
+Repository = "https://github.com/emredemirbas/rent-a-room"
 
 [tool.ruff.lint]
 select = ["I"]
