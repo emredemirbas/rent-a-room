@@ -16,7 +16,6 @@ Developed while following a FastAPI masterclass, this learning project focuses o
 | SQLite + aiosqlite | Local persistence with async database access and foreign key enforcement |
 | uv | Dependency management and reproducible installation from the lockfile |
 | Ruff | Import sorting checks |
-| MySQL | Separate schema, mock data, and SQL practice queries |
 
 ## Features
 
@@ -118,25 +117,10 @@ app/
 ├── schemas/        # Responses combining related models
 └── errors.py       # Shared HTTP exceptions
 assets/             # Static assets
-sql/                # MySQL schema, mock data, and practice queries
 main.py             # FastAPI application and startup lifecycle
 pyproject.toml      # Dependencies and tool configuration
 uv.lock             # Locked dependency versions
 ```
-
-## MySQL practice database
-
-The API uses SQLite. The scripts below create a separate MySQL practice database with the same three-table relationship model.
-
-```bash
-mysql -u YOUR_USER -p < sql/mysql_practice.sql
-mysql -u YOUR_USER -p < sql/mysql_practice_queries.sql
-```
-
-Run the setup script once with a MySQL account permitted to create databases. It creates `rent_a_room_practice` with **6 users, 6 rooms, and 12 bookings**. The practice queries cover joins, counts, date filters, availability checks, and a room deletion rolled back in the same session.
-
-- [Schema and mock data](sql/mysql_practice.sql)
-- [Practice queries](sql/mysql_practice_queries.sql)
 
 ## Development
 

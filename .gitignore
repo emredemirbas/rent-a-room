@@ -23,3 +23,7 @@ env/
 # Local Database
 *.db
 *.sqlite3
+
+# Local SQL practice
+/sql/mysql_practice.sql
+/sql/mysql_practice_queries.sql
