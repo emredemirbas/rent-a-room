@@ -4,9 +4,10 @@ from fastapi import APIRouter, Depends, Query, status
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 from sqlmodel import col, exists, func, outerjoin, select
 
+from app.dependencies.auth import get_current_admin
 from app.dependencies.database import SessionDep
 from app.dependencies.rooms import GetRoomDep
-from app.errors import SERVICE_UNDER_MAINTENANCE
+from app.errors import SERVICE_UNDER_MAINTENANCE_EXCEPTION
 from app.models.booking import Booking
 from app.models.room import Room, RoomBase, RoomPatch, RoomPublic, RoomWithBookingCount
 
@@ -43,14 +44,14 @@ MAINTENANCE_MODE = False
 
 def check_maintenance_mode():
     if MAINTENANCE_MODE:
-        raise SERVICE_UNDER_MAINTENANCE
+        raise SERVICE_UNDER_MAINTENANCE_EXCEPTION
 
 
 @router.post(
     "/",
     status_code=status.HTTP_201_CREATED,
     response_model=RoomPublic,
-    dependencies=[Depends(check_maintenance_mode)],
+    dependencies=[Depends(check_maintenance_mode), Depends(get_current_admin)],
 )
 async def create_room(session: SessionDep, room: RoomBase):
     validated_room = Room.model_validate(room)
@@ -68,7 +69,10 @@ async def create_room(session: SessionDep, room: RoomBase):
     description="Returns all rooms. Supports filtering by price and search term.",
     response_description="A list of rooms matching the filter criteria",
 )
-async def get_rooms(session: SessionDep, params: Annotated[RoomQueryParams, Query()]):
+async def get_rooms(
+    session: SessionDep,
+    params: Annotated[RoomQueryParams, Query()],
+):
     statement = select(Room)
 
     if params.max_price:
@@ -165,7 +169,7 @@ async def get_room(room: GetRoomDep):
     "/{room_id}",
     status_code=status.HTTP_200_OK,
     response_model=RoomPublic,
-    dependencies=[Depends(check_maintenance_mode)],
+    dependencies=[Depends(check_maintenance_mode), Depends(get_current_admin)],
 )
 async def update_room(session: SessionDep, room: GetRoomDep, room_payload: RoomPatch):
     room_payload_with_default_values = room_payload.model_dump(exclude_unset=True)
@@ -181,7 +185,7 @@ async def update_room(session: SessionDep, room: GetRoomDep, room_payload: RoomP
 @router.delete(
     "/{room_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(check_maintenance_mode)],
+    dependencies=[Depends(check_maintenance_mode), Depends(get_current_admin)],
 )
 async def delete_room(session: SessionDep, room: GetRoomDep):
     await session.delete(room)

@@ -10,7 +10,6 @@ if TYPE_CHECKING:
 
 class BookingBase(SQLModel):
     room_id: int
-    user_id: int
     check_in: datetime
     check_out: datetime
 
@@ -28,4 +27,14 @@ class Booking(BookingBase, table=True):
 
 class BookingPublic(BookingBase):
     id: int
+    user_id: int
     room_id: int | None
+
+
+class BookingCreate(BookingBase):
+    pass
+
+
+class BookingUpdate(SQLModel):
+    check_in: datetime | None = None
+    check_out: datetime | None = None

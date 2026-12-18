@@ -7,6 +7,7 @@ from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 import app.models.booking
+import app.models.password_reset_token
 import app.models.room
 import app.models.user
 
